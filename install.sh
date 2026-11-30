@@ -1,6 +1,8 @@
 #!/bin/sh
 # Kestrel Freight lab (CodeRed) - installer for srv2222238
-# Contains the full lab tree as an embedded archive; extracts, builds, starts.
+# Writes the lab tree, builds and starts it, then isolates its network
+# (172.30.0.0/24) with iptables rules persisted via a systemd unit.
+# Run as root.
 set -e
 cd "$(dirname "$0")"
 base64 -d > kestrel-lab.tar.gz <<'B64TAR'
@@ -289,4 +291,35 @@ cd kestrel-lab
 if docker compose version >/dev/null 2>&1; then DC="docker compose"; elif command -v docker-compose >/dev/null 2>&1; then DC="docker-compose"; else echo "ERROR: docker compose not found"; exit 1; fi
 echo "Using: $DC"
 $DC up -d --build --remove-orphans
+
+# --- network isolation (persisted) ---
+base64 -d > /usr/local/sbin/corp-net-isolation.sh <<'B64ISO'
+IyEvYmluL3NoCiMgSXNvbGF0ZSB0aGUgS2VzdHJlbCBsYWIgbmV0d29yayAoMTcyLjMwLjAuMC8y
+NCk6IGNvbnRhaW5lcnMgbWF5IHRhbGsgb25seSB0bwojIGVhY2ggb3RoZXIuIEJsb2NrcyBlZ3Jl
+c3MgdG8gdGhlIGludGVybmV0LCB0aGUgaG9zdCBpdHNlbGYgYW5kIG90aGVyIGRvY2tlcgojIG5l
+dHdvcmtzLiBSZXBsaWVzIHRvIGNvbm5lY3Rpb25zIG1hZGUgVE8gbGFiIGNvbnRhaW5lcnMgc3Rh
+eSBhbGxvd2VkLgppcHRhYmxlcyAtQyBET0NLRVItVVNFUiAtcyAxNzIuMzAuMC4wLzI0IC1kIDE3
+Mi4zMC4wLjAvMjQgLWogUkVUVVJOIDI+L2Rldi9udWxsIHx8IFwKICBpcHRhYmxlcyAtSSBET0NL
+RVItVVNFUiAxIC1zIDE3Mi4zMC4wLjAvMjQgLWQgMTcyLjMwLjAuMC8yNCAtaiBSRVRVUk4KaXB0
+YWJsZXMgLUMgRE9DS0VSLVVTRVIgLXMgMTcyLjMwLjAuMC8yNCAtbSBjb25udHJhY2sgLS1jdHN0
+YXRlIEVTVEFCTElTSEVELFJFTEFURUQgLWogUkVUVVJOIDI+L2Rldi9udWxsIHx8IFwKICBpcHRh
+YmxlcyAtSSBET0NLRVItVVNFUiAyIC1zIDE3Mi4zMC4wLjAvMjQgLW0gY29ubnRyYWNrIC0tY3Rz
+dGF0ZSBFU1RBQkxJU0hFRCxSRUxBVEVEIC1qIFJFVFVSTgppcHRhYmxlcyAtQyBET0NLRVItVVNF
+UiAtcyAxNzIuMzAuMC4wLzI0IC1qIERST1AgMj4vZGV2L251bGwgfHwgXAogIGlwdGFibGVzIC1B
+IERPQ0tFUi1VU0VSIC1zIDE3Mi4zMC4wLjAvMjQgLWogRFJPUAppcHRhYmxlcyAtQyBJTlBVVCAt
+cyAxNzIuMzAuMC4wLzI0IC1qIERST1AgMj4vZGV2L251bGwgfHwgXAogIGlwdGFibGVzIC1BIElO
+UFVUIC1zIDE3Mi4zMC4wLjAvMjQgLWogRFJPUAo=
+B64ISO
+chmod +x /usr/local/sbin/corp-net-isolation.sh
+base64 -d > /etc/systemd/system/corp-net-isolation.service <<'B64UNIT'
+W1VuaXRdCkRlc2NyaXB0aW9uPUtlc3RyZWwgbGFiIG5ldHdvcmsgaXNvbGF0aW9uICgxNzIuMzAu
+MC4wLzI0IHNlbGYtb25seSkKQWZ0ZXI9ZG9ja2VyLnNlcnZpY2UKV2FudHM9ZG9ja2VyLnNlcnZp
+Y2UKCltTZXJ2aWNlXQpUeXBlPW9uZXNob3QKRXhlY1N0YXJ0PS91c3IvbG9jYWwvc2Jpbi9jb3Jw
+LW5ldC1pc29sYXRpb24uc2gKUmVtYWluQWZ0ZXJFeGl0PXllcwoKW0luc3RhbGxdCldhbnRlZEJ5
+PW11bHRpLXVzZXIudGFyZ2V0Cg==
+B64UNIT
+systemctl daemon-reload
+systemctl enable --now corp-net-isolation.service
+/usr/local/sbin/corp-net-isolation.sh
+
 $DC ps
